@@ -26,17 +26,11 @@ from typing import Literal, Protocol, Union
 
 import numpy as np
 
+from common.morse import CTC_VOCAB  # noqa: F401  re-exported: 43 symbols, see docs/data_format.md
+
 Durations = list[tuple[bool, float]]
 DecoderInput = Union[np.ndarray, Durations]
 InputKind = Literal["audio", "durations"]
-
-# Output alphabet for CTC models (~40 symbols, blank at index 0). TODO: confirm.
-CTC_VOCAB: list[str] = (
-    ["<blank>", " "]
-    + [chr(c) for c in range(ord("A"), ord("Z") + 1)]
-    + [str(d) for d in range(10)]
-    + ["/", "?"]
-)
 
 # name -> module path; every module follows the contract above
 REGISTRY: dict[str, str] = {
