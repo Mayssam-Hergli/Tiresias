@@ -10,3 +10,4 @@ pyqtgraph
 matplotlib
 pandas
 jiwer
+pytest
