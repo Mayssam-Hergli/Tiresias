@@ -1,0 +1,12 @@
+numpy
+scipy
+sounddevice
+soundfile
+pyserial
+torch
+xgboost
+scikit-learn
+pyqtgraph
+matplotlib
+pandas
+jiwer

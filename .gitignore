@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------------------
+# PRIVACY: recordings of classmates, consent forms and the keyer code-to-name
+# mapping must NEVER be committed.
+# ---------------------------------------------------------------------------
+
+# Data: ignore everything under data/ except the .gitkeep placeholders
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Audio, anywhere in the repo
+*.wav
+*.flac
+*.mp3
+*.ogg
+*.m4a
+*.aac
+
+# Consent forms and identity mapping
+consent/
+**/consent/
+*_signed.*
+*-signed.*
+signed_*
+keyer_map*
+*name_map*
+
+# Model checkpoints
+*.pt
+*.pth
+*.ckpt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
