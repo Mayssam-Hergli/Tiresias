@@ -20,6 +20,7 @@ Each decoder module must define:
 """
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass
 from types import ModuleType
 from typing import Literal, Protocol, Union
@@ -56,9 +57,18 @@ class DecodeFn(Protocol):
 
 def get_decoder(name: str) -> ModuleType:
     """Import and return the decoder module for 'b0', 'b1', 'm1', 'm2' (or 'b2', 'm3')."""
-    raise NotImplementedError
+    if name not in REGISTRY:
+        raise KeyError(f"unknown decoder {name!r}; choose from {sorted(REGISTRY)}")
+    module = importlib.import_module(REGISTRY[name])
+    check_contract(module)
+    return module
 
 
 def check_contract(module: ModuleType) -> None:
     """Assert the module defines INPUT_KIND, init_state and decode."""
-    raise NotImplementedError
+    name = getattr(module, "__name__", repr(module))
+    if getattr(module, "INPUT_KIND", None) not in ("audio", "durations"):
+        raise TypeError(f"{name}: INPUT_KIND must be 'audio' or 'durations'")
+    for function in ("init_state", "decode"):
+        if not callable(getattr(module, function, None)):
+            raise TypeError(f"{name}: missing {function}()")
