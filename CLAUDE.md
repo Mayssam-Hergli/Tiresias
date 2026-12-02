@@ -29,7 +29,11 @@ prophet who understood birds by ear alone: the decoder never sees the key, only 
 
 ## Team split and module ownership
 
-| Path | Owner |
+**Since 2026-12-02 Youssef builds Mayssam's part as well** (she is busy). The table and task lists
+below keep the original split, to know which planned branch each part goes on; the work is split
+over many Claude sessions, so each session finishes, tests and pushes its branches.
+
+| Path | Owner (original split) |
 |---|---|
 | `firmware/keyer/keyer.ino` | shared: Mayssam owns the pin/tone constants and `setupTone()`, `toneOn()`, `toneOff()`; Youssef owns key logging and the serial protocol |
 | `recorder/` | Youssef |
@@ -86,7 +90,7 @@ Tasks (7 each, plus 2 shared days):
   `feature/fist-simulator`, `feature/label-alignment`, `feature/dataset-loader`,
   `feature/decoder-m1`, `feature/decoder-m2`, `feature/noise-experiments`; if ahead
   `feature/language-model`, `feature/live-adaptation`.
-- Mayssam's branches (reference only, **never edit them**): `feature/keyer-tone`,
+- Branches for the parts originally Mayssam's (now built by Youssef too): `feature/keyer-tone`,
   `feature/dsp-frontend`, `feature/baselines`, `feature/live-pipeline`, `feature/operator-id`,
   `feature/dashboard`.
 - Commits: small and frequent, Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`,
@@ -96,28 +100,29 @@ Tasks (7 each, plus 2 shared days):
   Youssef says OK.
 - Merging: through a GitHub pull request with a merge commit (one PR per feature, `gh pr create`), or
   `git merge --no-ff` locally if there is no remote. Delete the branch after merging.
-- Shared files change only through a PR that Mayssam also approves: `docs/data_format.md`,
-  `docs/work_split.md`, `decoders/base.py`, `common/`, `firmware/keyer/keyer.ino`,
-  `requirements.txt`, `pytest.ini`, `.gitignore`, `README.md`. Never modify Mayssam-owned modules on
-  Youssef's branches.
-- The firmware sketch is shared: Youssef owns the key-logging and serial code; Mayssam changes only
-  the tone functions and the pin/tone constants, on her own branch.
+- Shared files change only through a PR (Youssef approves; Mayssam reviews when she can):
+  `docs/data_format.md`, `docs/work_split.md`, `decoders/base.py`, `common/`,
+  `firmware/keyer/keyer.ino`, `requirements.txt`, `pytest.ini`, `.gitignore`, `README.md`.
+- Firmware: key logging and the serial protocol live in `firmware/keyer/key_log.h`; pins, tone
+  constants and the tone functions in `keyer.ino`.
 - Milestone tags on `main`: `v0.1-g1` (labelled data, end of day 3), `v0.2-g2` (live demo with B1,
   end of day 4), `v0.3-g3` (build freeze, end of day 6), `v1.0` (final, day 8).
 - Never force-push to `main`, never rewrite shared history, never commit data, recordings, consent
   forms, the keyer code-to-name mapping or model checkpoints (`.gitignore` covers them).
-- **Always ask Youssef before pushing or merging.**
+- Feature branches may be pushed (and their PR opened) once tested. **Always ask Youssef before
+  merging anything into `main`.**
 
-**Rule: never change Mayssam-owned modules or the data contract (docs/data_format.md and the other
-shared files) without asking Youssef first.**
+**Rule: never change the data contract (docs/data_format.md) or merge into `main` without asking
+Youssef first.**
 
 ## Environment
 
 - Windows 11; Git Bash and PowerShell. `python` on PATH is only the Microsoft Store stub: use the venv.
 - Python 3.11 venv in `.venv`, made with uv:
   `uv venv --python 3.11 .venv` then `uv pip install --python .venv -r requirements.txt`
-  (on day 1 only the non-ML subset was installed: numpy, scipy, soundfile, sounddevice, pyserial,
-  matplotlib, pandas, pytest).
+  (installed so far: numpy, scipy, soundfile, sounddevice, pyserial, matplotlib, pandas, pytest,
+  and torch 2.15 with CUDA via `uv pip install --python .venv torch --torch-backend=auto`; the
+  laptop GPU is an RTX 5050, 8 GB).
 - Tests: `.venv/Scripts/python -m pytest` from the repo root (`pytest.ini` puts the root on `sys.path`).
 - CLIs run from the repo root as `python -m <package>.<module>`, e.g. `python -m sim.generate`.
 - Firmware: `arduino-cli compile --fqbn esp32:esp32:esp32 firmware/keyer`. Installed core:
