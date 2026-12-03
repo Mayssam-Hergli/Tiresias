@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from eval import e1_noise, e2_speed, e3_interference, harness
+from eval import e1_noise, e2_speed, e3_interference, e4_sim_to_real, e6_identification, harness
+from sim.generate import generate_dataset
 
 
 def quiet(_: str) -> None:
@@ -40,3 +41,21 @@ def test_e2_and_e3_run(tmp_path: Path, monkeypatch) -> None:
                              conditions=["none", "SIR 0 dB", "clicks"])
     assert list(dict.fromkeys(r3["condition"])) == ["none", "SIR 0 dB", "clicks"]
     assert (tmp_path / "e3_interference.png").stat().st_size > 10_000
+
+
+def test_e4_measures_synthetic_and_reports_missing_real_data(tmp_path: Path) -> None:
+    generate_dataset(3, tmp_path / "sim", seed=4, noise_dir=None, date="2026-12-03", echo=quiet)
+    messages = []
+    results = e4_sim_to_real.run(tmp_path / "real", tmp_path / "sim", max_sim=3, decoders=("b1",),
+                                 results_dir=tmp_path, echo=messages.append)
+    assert set(results["source"]) == {"synthetic"} and results["cer"].between(0, 1).all()
+    assert any("no aligned real sessions" in m for m in messages)
+    assert "synthetic" in e4_sim_to_real.table(results).index
+
+
+def test_e6_on_a_simulated_population(tmp_path: Path) -> None:
+    metrics = e6_identification.run(simulate=4, results_dir=tmp_path, out_dir=tmp_path, echo=quiet)
+    assert metrics["accuracy"] >= 0.8 and len(metrics["keyers"]) == 4
+    assert (tmp_path / "e6_identification.json").exists() and (tmp_path / "e6_tsne.png").exists()
+    with pytest.raises(ValueError, match="two keyers"):
+        e6_identification.run(tmp_path / "empty", results_dir=tmp_path, out_dir=tmp_path, echo=quiet)
