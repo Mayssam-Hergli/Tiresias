@@ -77,17 +77,26 @@ def _greedy(log_probs: torch.Tensor, state: M2State) -> str:
     return "".join(text)
 
 
-def decode(audio: np.ndarray, state: M2State | None) -> tuple[str, M2State]:
-    state = state or init_state()
+def frame_log_probs(audio: np.ndarray, state: M2State) -> np.ndarray:
+    """Run new audio through the streaming model: (new frames, vocab) natural-log probabilities.
+
+    Shared by M2's greedy decode and M3's beam search.
+    """
     audio = np.asarray(audio, dtype=np.float32)
     buffer = audio if state.audio_tail is None else np.concatenate([state.audio_tail, audio])
     n_frames = 1 + (len(buffer) - FRAME_LEN) // HOP if len(buffer) >= FRAME_LEN else 0
     state.audio_tail = buffer[n_frames * HOP:]
     state.t_ms += len(audio) / SAMPLE_RATE * 1000.0
     if n_frames == 0:
-        return "", state
+        return np.zeros((0, len(CTC_VOCAB)), dtype=np.float32)
     frames = normalize(compute_spectrogram(buffer[: (n_frames - 1) * HOP + FRAME_LEN]))
     x = torch.from_numpy(frames)[None].to(state.device)
     with torch.no_grad():
         log_probs, state.context, state.hidden = state.model.stream(x, state.context, state.hidden)
-    return _greedy(log_probs[:, 0], state), state
+    return log_probs[:, 0].cpu().numpy()
+
+
+def decode(audio: np.ndarray, state: M2State | None) -> tuple[str, M2State]:
+    state = state or init_state()
+    log_probs = frame_log_probs(audio, state)
+    return (_greedy(torch.from_numpy(log_probs), state) if len(log_probs) else ""), state
