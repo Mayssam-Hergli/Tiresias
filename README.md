@@ -33,19 +33,35 @@ were never seen in training.
 
 ## Setup
 
-Python 3.10+ recommended.
+Python 3.11 (developed with [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-python -m venv .venv
-# Windows (PowerShell)
-.venv\Scripts\Activate.ps1
-# Linux / macOS
-source .venv/bin/activate
-
-pip install -r requirements.txt
+uv venv --python 3.11 .venv
+uv pip install --python .venv -r requirements.txt
+uv pip install --python .venv torch --torch-backend=auto   # CUDA build if an NVIDIA GPU is present
+.venv/Scripts/python -m pytest                              # Linux / macOS: .venv/bin/python
 ```
 
-Firmware: open `firmware/keyer/keyer.ino` in the Arduino IDE (or `arduino-cli`) with the ESP32 board package installed.
+Firmware: wiring, flashing and a first end-to-end test are in [firmware/keyer/README.md](firmware/keyer/README.md).
+
+## How to run
+
+All commands run from the repo root with the venv's Python. Data, recordings and trained models
+stay out of git (`data/`, `checkpoints/`).
+
+| Step | Command |
+|---|---|
+| Synthetic data | `python -m sim.generate --n 4000 --out data/synthetic --seed 42 --workers 8` |
+| Example figures | `python scripts/plot_examples.py --root data/synthetic --n 3` |
+| Record one keyer (ESP32 on COM5) | `python -m recorder.record --keyer K03 --session S01 --condition quiet --text "..." --distance-cm 50 --port COM5 --seconds 600` |
+| Record without hardware | `python -m recorder.record --keyer K99 --session S01 --condition quiet --fake-serial "CQ DE K99" --seconds 10 --fake-audio` |
+| Label the recordings | `python -m alignment.align --all --root data` |
+| Train M1 (durations) | `python -m decoders.m1_bigru_ctc.train --steps 6000 --out checkpoints/m1.pt` |
+| Train M2 (spectrogram) | `python -m decoders.m2_cnn_gru_ctc.train --steps 8000 --out checkpoints/m2.pt` |
+| Train operator ID | `python -m operator_id.train --root data` (or `--simulate 10` before the recordings exist) |
+| Live decoding in the terminal | `python -m live.stream --decoder b1` (`b0`, `b1`, `m1`, `m2`; `--wav file.wav` instead of the mic; `--operator-model checkpoints/operator_id.pkl`) |
+| Live dashboard | `python -m live.dashboard --decoder m1 --operator-model checkpoints/operator_id.pkl` |
+| Experiments | `python -m eval.e1_noise`, `eval.e2_speed`, `eval.e3_interference`, `eval.e4_sim_to_real`, `eval.e6_identification` (results in `report/results/`, figures in `report/figures/`) |
 
 ## Docs
 
