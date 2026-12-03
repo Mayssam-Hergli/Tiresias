@@ -48,6 +48,7 @@ class FrontendConfig:
     retrack_window_s: float = 4.0    # ...on this much recent audio
     flush_word_gaps: float = 1.3     # streaming: emit a silence this many word gaps long
     flush_default_ms: float = 1500.0  # ...before any speed estimate exists
+    startup_s: float = 1.0           # streaming: buffer this much, track the tone and prime the AGC on it
 
 
 @dataclass
@@ -107,6 +108,8 @@ class StreamingFrontend:
         self._agc = AGCStream(self.frame_rate)
         self._click_baseline = RollingQuantile(CLICK_BASELINE_FRAMES, 0.5)
         self._last_clean: float | None = None
+        self._startup: list[np.ndarray] = []
+        self._started = self.config.startup_s <= 0
         self._buffer = np.zeros(0)
         history = int(self.config.retrack_window_s * self.config.sample_rate)
         self._history: deque[np.ndarray] = deque()
@@ -205,8 +208,30 @@ class StreamingFrontend:
 
     # ---------------------------------------------------------------- public
 
+    def _start(self, audio: np.ndarray) -> None:
+        """First second: find the tone and prime the AGC on it, then it is processed normally.
+
+        Without this the stream measured the default 700 Hz until the first re-track
+        and normalized its first frames against a floor from a handful of frames,
+        which produced false marks and a garbled first word.
+        """
+        if self.config.tone_hz is None:
+            self.tone_hz = track_tone(audio, *self.config.tone_search_hz, sample_rate=self.config.sample_rate)
+            self._kernel = self._tone_kernels(self.tone_hz)
+        frames = frame_signal(audio, FRAME_LEN, HOP)
+        if len(frames):
+            self._agc.prime(np.abs(frames @ self._kernel)[:, 0])
+        self._started = True
+
     def process(self, chunk: np.ndarray) -> FrontendOutput:
         chunk = np.asarray(chunk, dtype=np.float64)
+        if not self._started:
+            self._startup.append(chunk)
+            if sum(len(c) for c in self._startup) < self.config.startup_s * self.config.sample_rate:
+                return FrontendOutput(self.tone_hz, np.zeros(0), self.frame_rate, [], np.zeros((NFFT // 2 + 1, 0)))
+            chunk = np.concatenate(self._startup)
+            self._startup = []
+            self._start(chunk)
         self._remember(chunk)
         self._buffer = np.concatenate([self._buffer, chunk])
         n_frames = 1 + (len(self._buffer) - FRAME_LEN) // HOP if len(self._buffer) >= FRAME_LEN else 0
