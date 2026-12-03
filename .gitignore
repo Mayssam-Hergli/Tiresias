@@ -25,7 +25,8 @@ signed_*
 keyer_map*
 *name_map*
 
-# Model checkpoints
+# Model checkpoints (all trained models live in checkpoints/)
+checkpoints/
 *.pt
 *.pth
 *.ckpt

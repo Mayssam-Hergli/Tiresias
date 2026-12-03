@@ -183,19 +183,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--device", type=lambda v: int(v) if v.isdigit() else v, help="input device (see recorder --list-devices)")
     parser.add_argument("--wav", type=Path, help="decode this recording at real speed instead of the microphone")
     parser.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0 = until Ctrl+C / end of file)")
+    parser.add_argument("--operator-model", type=Path, help="operator ID model (python -m operator_id.train)")
     args = parser.parse_args(argv)
-    pipeline = LivePipeline(args.decoder, device=args.device)
+    identify = None
+    if args.operator_model:
+        import operator_id
+        operator_model = operator_id.load_model(args.operator_model)
+        identify = lambda durations: operator_id.identify(durations, operator_model)  # noqa: E731
+    pipeline = LivePipeline(args.decoder, device=args.device, identify=identify)
     if args.wav:
         pipeline.play_file(args.wav)
     else:
         pipeline.start()
     print(f"Decoding with {args.decoder} ({'file ' + str(args.wav) if args.wav else 'microphone'}), Ctrl+C to stop", flush=True)
-    started = time.perf_counter()
+    started, operator_shown = time.perf_counter(), "unknown"
     try:
         while True:
             state = pipeline.step()
             if state.text:
                 print(state.text, end="", flush=True)
+            if identify is not None and state.operator != operator_shown:
+                operator_shown = state.operator
+                print(f" [operator: {operator_shown} {pipeline.confidence:.0%}] ", end="", flush=True)
             if args.seconds and time.perf_counter() - started > args.seconds:
                 break
             if args.wav and not pipeline.playing and pipeline._queue.empty():
