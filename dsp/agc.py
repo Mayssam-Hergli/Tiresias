@@ -77,6 +77,13 @@ class AGCStream:
         self._floor = RollingQuantile(max(int(floor_window_ms * rate_hz / 1000), 1), FLOOR_QUANTILE)
         self._level = RollingQuantile(max(int(level_window_ms * rate_hz / 1000), 1), LEVEL_QUANTILE)
 
+    def prime(self, values: np.ndarray) -> None:
+        """Fill the rolling windows without output (a stream's first second, so the very
+        first frames are not normalized against a floor estimated from a handful of frames)."""
+        for x in np.asarray(values, dtype=np.float64):
+            self._floor.push(float(x))
+            self._level.push(float(x))
+
     def process(self, chunk: np.ndarray) -> np.ndarray:
         chunk = np.asarray(chunk, dtype=np.float64)
         floor = np.empty_like(chunk)

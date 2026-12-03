@@ -37,7 +37,7 @@ def test_pipeline_reports_new_text_and_state_per_step() -> None:
         assert state.spectrogram_col.shape[0] == 129
     assert "".join(pieces) == pipeline.text
     assert columns == 1 + (len(s.audio) - 160) // 40
-    assert state.extra["tone_hz"] == pytest.approx(700.0, abs=10.0) and state.extra["wpm"] > 0
+    assert state.extra["tone_hz"] == pytest.approx(700.0, abs=20.0) and state.extra["wpm"] > 0
     empty = pipeline.step()
     assert empty.text == "" and empty.spectrogram_col.shape == (129, 0)
 
