@@ -63,6 +63,21 @@ def load_decoders(names: tuple[str, ...] = DECODERS, echo: Callable[[str], None]
     return decoders
 
 
+END_SILENCE_MS = 5000.0
+
+
+def end_of_recording(durations: list[tuple[bool, float]]) -> list[tuple[bool, float]]:
+    """Mark the end of an offline recording: final silence of at least 5 s.
+
+    Files end with >= 1 s of silence (contract), which at slow speeds (< ~8 WPM) is
+    shorter than a word gap: M1 then never commits its last word. Live, the front
+    end's word-gap flush does this job.
+    """
+    if durations and not durations[-1][0]:
+        return durations[:-1] + [(False, max(durations[-1][1], END_SILENCE_MS))]
+    return list(durations) + [(False, END_SILENCE_MS)]
+
+
 def run_grid(points: list[dict[str, Any]], make_session: Callable[[dict[str, Any], int], Any],
              n_per_point: int, decoders: dict[str, Callable], echo: Callable[[str], None] = print) -> pd.DataFrame:
     """Every decoder on n_per_point sessions per grid point -> one row per (session, decoder)."""
@@ -71,7 +86,7 @@ def run_grid(points: list[dict[str, Any]], make_session: Callable[[dict[str, Any
         for i in range(n_per_point):
             session = make_session(point, p * 1000 + i)
             reference = labels_text(session.labels)
-            durations = run_frontend(session.audio, with_spectrogram=False).durations
+            durations = end_of_recording(run_frontend(session.audio, with_spectrogram=False).durations)
             for name, decode in decoders.items():
                 hypothesis = decode(session.audio, durations)
                 rows.append({**point, "session": i, "decoder": name, "cer": min(cer(reference, hypothesis), 1.0),
@@ -94,12 +109,18 @@ def plot_lines(results: pd.DataFrame, x: str, x_label: str, title: str, out_path
     fig, ax = plt.subplots(figsize=(8, 4.8))
     xs = x_order or sorted(results[x].unique())
     positions = np.arange(len(xs)) if x_ticklabels else np.array(xs, dtype=float)
+    ends = []
     for name in [d for d in DECODERS if d in set(results["decoder"])]:
         means = [results[(results.decoder == name) & (results[x] == v)]["cer"].mean() for v in xs]
         ax.plot(positions, np.array(means) * 100, color=COLORS[name], linewidth=2, marker="o", markersize=6,
                 label=LABELS[name])
-        ax.annotate(LABELS[name], (positions[-1], means[-1] * 100), xytext=(6, 0), textcoords="offset points",
-                    va="center", fontsize=8, color=INK_2)
+        ends.append((means[-1] * 100, name))
+    placed: list[float] = []
+    for y, name in sorted(ends):  # direct labels only where they do not collide (the legend has them all)
+        if all(abs(y - other) >= 6.0 for other in placed):
+            ax.annotate(LABELS[name], (positions[-1], y), xytext=(6, 0), textcoords="offset points",
+                        va="center", fontsize=8, color=INK_2)
+            placed.append(y)
     if x_ticklabels:
         ax.set_xticks(positions, x_ticklabels)
     ax.set_ylim(-2, 102)
@@ -114,7 +135,8 @@ def plot_lines(results: pd.DataFrame, x: str, x_label: str, title: str, out_path
     ax.tick_params(colors=INK_2, labelsize=8)
     ax.xaxis.label.set_color(INK_2)
     ax.yaxis.label.set_color(INK_2)
-    ax.legend(frameon=False, fontsize=8, labelcolor=INK_2, loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    ax.legend(frameon=False, fontsize=8, labelcolor=INK_2, loc="upper center", bbox_to_anchor=(0.5, -0.16),
+              ncol=4)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150)

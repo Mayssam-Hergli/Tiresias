@@ -23,7 +23,7 @@ import pandas as pd
 
 from alignment.dataset import list_sessions, load_audio, load_labels, make_segments
 from dsp.frontend import run_frontend
-from eval.harness import DECODERS, load_decoders
+from eval.harness import DECODERS, end_of_recording, load_decoders
 from eval.metrics import cer
 
 RESULTS_DIR = Path("report/results")
@@ -41,7 +41,7 @@ def evaluate_root(root: Path, decoders: dict, source: str, max_sessions: int | N
             if not seg.text:
                 continue
             clip = audio[int(seg.start_ms * SAMPLE_RATE / 1000): int(seg.end_ms * SAMPLE_RATE / 1000)]
-            durations = run_frontend(clip, with_spectrogram=False).durations
+            durations = end_of_recording(run_frontend(clip, with_spectrogram=False).durations)
             for name, decode in decoders.items():
                 rows.append({"source": source, "keyer": record.keyer_id, "base": record.base, "decoder": name,
                              "cer": min(cer(seg.text, decode(clip, durations)), 1.0), "chars": len(seg.text)})

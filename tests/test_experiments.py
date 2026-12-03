@@ -59,3 +59,9 @@ def test_e6_on_a_simulated_population(tmp_path: Path) -> None:
     assert (tmp_path / "e6_identification.json").exists() and (tmp_path / "e6_tsne.png").exists()
     with pytest.raises(ValueError, match="two keyers"):
         e6_identification.run(tmp_path / "empty", results_dir=tmp_path, out_dir=tmp_path, echo=quiet)
+
+
+def test_end_of_recording_extends_or_adds_a_final_silence() -> None:
+    assert harness.end_of_recording([(False, 200.0), (True, 60.0), (False, 900.0)])[-1] == (False, 5000.0)
+    assert harness.end_of_recording([(True, 60.0)]) == [(True, 60.0), (False, 5000.0)]
+    assert harness.end_of_recording([(False, 8000.0)]) == [(False, 8000.0)]
