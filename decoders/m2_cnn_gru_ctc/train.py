@@ -58,8 +58,11 @@ def evaluate(model: nn.Module, loader, device: torch.device, max_batches: int = 
 def train(data_dir: Path = Path("data/synthetic"), out_path: Path = Path("checkpoints/m2.pt"),
           steps: int = 8000, batch_size: int = 16, lr: float = 1e-3, seed: int = 0, hidden: int = 192,
           max_segment_s: float = 10.0, eval_every: int = 1000, workers: int = 4,
-          device: str | None = None, echo=print) -> dict:
-    """Train on data_dir's sessions and save; returns the checkpoint dict."""
+          device: str | None = None, init: Path | None = None, echo=print) -> dict:
+    """Train on data_dir's sessions and save; returns the checkpoint dict.
+
+    init: start from the weights of an earlier checkpoint (continue training).
+    """
     torch.manual_seed(seed)
     dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     records = list_sessions(data_dir)
@@ -73,7 +76,10 @@ def train(data_dir: Path = Path("data/synthetic"), out_path: Path = Path("checkp
                                                persistent_workers=workers > 0, drop_last=True)
     val_loader = torch.utils.data.DataLoader(make(val_records), batch_size=batch_size, collate_fn=collate_ctc)
     config = {"hidden": hidden}
-    model = CNNGRUCTC(**config).to(dev)
+    model = CNNGRUCTC(**config)
+    if init is not None:
+        model.load_state_dict(torch.load(init, map_location="cpu")["state_dict"])
+    model = model.to(dev)
     n_params = count_parameters(model)
     if n_params >= MAX_PARAMS:
         raise ValueError(f"M2 has {n_params} parameters, the limit is {MAX_PARAMS}")
@@ -117,9 +123,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", default=None)
+    parser.add_argument("--init", type=Path, help="continue from this checkpoint's weights")
     args = parser.parse_args(argv)
     checkpoint = train(args.data, args.out, args.steps, args.batch_size, args.lr, args.seed, args.hidden,
-                       workers=args.workers, device=args.device, echo=lambda m: print(m, flush=True))
+                       workers=args.workers, device=args.device, init=args.init, echo=lambda m: print(m, flush=True))
     print(f"saved {args.out}  ({checkpoint['n_params']} parameters)  final validation CER {checkpoint['val_cer']:.1%}")
     return 0
 
