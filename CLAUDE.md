@@ -99,7 +99,8 @@ Tasks (7 each, plus 2 shared days):
   conflicts, run the full test suite, show Youssef a short summary of the changes. Merge only after
   Youssef says OK.
 - Merging: through a GitHub pull request with a merge commit (one PR per feature, `gh pr create`), or
-  `git merge --no-ff` locally if there is no remote. Delete the branch after merging.
+  `git merge --no-ff` locally if there is no remote. **Keep the branch after merging**: never
+  delete a merged branch, on GitHub or locally (no `--delete-branch`, no `git push --delete`).
 - Shared files change only through a PR (Youssef approves; Mayssam reviews when she can):
   `docs/data_format.md`, `docs/work_split.md`, `decoders/base.py`, `common/`,
   `firmware/keyer/keyer.ino`, `requirements.txt`, `pytest.ini`, `.gitignore`, `README.md`.
