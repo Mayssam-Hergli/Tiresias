@@ -2,6 +2,7 @@
 
 ESP32 DevKit (ESP32-WROOM-32, board `esp32:esp32:esp32`) + push button + passive buzzer.
 Pins and tone are the constants at the top of `keyer.ino`; key logging is in `key_log.h`.
+**Full build sheet (parts, pin-by-pin wiring, board pinouts, checks, louder option): [WIRING.md](WIRING.md).**
 
 ## Wiring
 
